@@ -127,6 +127,180 @@
     ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
   }
 
+  // ---------- piece skins from the shop ----------
+  // Candy and Crystal keep each colour's silhouette, so pieces stay easy to
+  // tell apart; Fruit gives every colour its own fruit.
+
+  function shadowOf(ctx, path) {
+    ctx.save();
+    ctx.translate(0, 0.07);
+    ctx.beginPath(); path(ctx); ctx.closePath();
+    ctx.fillStyle = 'rgba(0,0,20,0.3)';
+    ctx.fill();
+    ctx.restore();
+  }
+  function shine(ctx, x, y, rx, ry) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.55);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCandy(ctx, c) {
+    const g = GEMS[c], shape = SHAPES[c];
+    shadowOf(ctx, shape);
+    ctx.beginPath(); shape(ctx); ctx.closePath();
+    ctx.fillStyle = vgrad(ctx, -0.9, 0.9, [g.light, g.base, g.base]);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 0.17;
+    ctx.beginPath();
+    for (let k = -2.2; k <= 2.2; k += 0.55) { ctx.moveTo(k - 1, -1); ctx.lineTo(k + 1, 1); }
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); shape(ctx); ctx.closePath();
+    ctx.lineWidth = 0.22; ctx.strokeStyle = g.dark; ctx.stroke();
+    ctx.lineWidth = 0.1; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    shine(ctx, -0.28, -0.42, 0.3, 0.13);
+  }
+
+  function drawCrystal(ctx, c) {
+    const g = GEMS[c], shape = SHAPES[c];
+    shadowOf(ctx, shape);
+    ctx.beginPath(); shape(ctx); ctx.closePath();
+    const rg = ctx.createRadialGradient(-0.25, -0.3, 0.05, 0, 0, 1);
+    rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.38, g.light); rg.addColorStop(1, g.base);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = rg;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 0.08; ctx.strokeStyle = g.dark; ctx.stroke();
+    ctx.save();
+    ctx.beginPath(); shape(ctx); ctx.closePath(); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 0.05;
+    for (const s of [0.66, 0.34]) {
+      ctx.save(); ctx.scale(s, s); ctx.beginPath(); shape(ctx); ctx.closePath(); ctx.restore();
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.moveTo(Math.cos(a) * 0.3, Math.sin(a) * 0.3); ctx.lineTo(Math.cos(a) * 1.2, Math.sin(a) * 1.2); }
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.stroke();
+    ctx.restore();
+    // sparkle
+    ctx.beginPath();
+    ctx.moveTo(0.42, -0.72); ctx.lineTo(0.48, -0.5); ctx.lineTo(0.7, -0.44); ctx.lineTo(0.48, -0.38);
+    ctx.lineTo(0.42, -0.16); ctx.lineTo(0.36, -0.38); ctx.lineTo(0.14, -0.44); ctx.lineTo(0.36, -0.5); ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+
+  const FRUIT = [
+    (ctx) => { // strawberry
+      ctx.moveTo(0, 0.92);
+      ctx.bezierCurveTo(-0.55, 0.62, -0.95, 0.05, -0.8, -0.38);
+      ctx.bezierCurveTo(-0.65, -0.74, 0.65, -0.74, 0.8, -0.38);
+      ctx.bezierCurveTo(0.95, 0.05, 0.55, 0.62, 0, 0.92);
+    },
+    (ctx) => { ctx.arc(0, 0.06, 0.8, 0, Math.PI * 2); }, // blueberry
+    (ctx) => { // apple
+      ctx.moveTo(0, -0.5);
+      ctx.bezierCurveTo(0.55, -0.92, 1.05, -0.32, 0.86, 0.24);
+      ctx.bezierCurveTo(0.72, 0.72, 0.35, 0.92, 0, 0.8);
+      ctx.bezierCurveTo(-0.35, 0.92, -0.72, 0.72, -0.86, 0.24);
+      ctx.bezierCurveTo(-1.05, -0.32, -0.55, -0.92, 0, -0.5);
+    },
+    (ctx) => { // lemon
+      ctx.moveTo(-0.96, 0.02);
+      ctx.bezierCurveTo(-0.82, -0.72, 0.82, -0.72, 0.96, 0.02);
+      ctx.bezierCurveTo(0.82, 0.72, -0.82, 0.72, -0.96, 0.02);
+    },
+    null, // grapes are drawn berry by berry
+    (ctx) => { ctx.arc(0, 0.08, 0.84, 0, Math.PI * 2); }, // orange
+  ];
+  const GRAPES = [[-0.4, -0.3], [0, -0.36], [0.4, -0.3], [-0.21, 0.12], [0.21, 0.12], [0, 0.52]];
+
+  function leaf(ctx, x, y, rot, len) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath(); ctx.ellipse(0, 0, len, len * 0.42, 0, 0, Math.PI * 2);
+    ctx.fillStyle = vgrad(ctx, -len, len, ['#8ef05f', '#3fa024']);
+    ctx.fill();
+    ctx.lineWidth = 0.05; ctx.strokeStyle = '#1f6b14'; ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawFruit(ctx, c) {
+    const g = GEMS[c];
+    if (c === 4) {
+      ctx.lineWidth = 0.08; ctx.strokeStyle = '#6b3d16';
+      ctx.beginPath(); ctx.moveTo(0, -0.6); ctx.lineTo(0.06, -0.92); ctx.stroke();
+      leaf(ctx, 0.3, -0.74, -0.4, 0.26);
+      for (const [x, y] of GRAPES) {
+        ctx.beginPath(); ctx.arc(x, y + 0.06, 0.31, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,20,0.3)'; ctx.fill();
+      }
+      for (const [x, y] of GRAPES) {
+        ctx.beginPath(); ctx.arc(x, y, 0.31, 0, Math.PI * 2);
+        const rg = ctx.createRadialGradient(x - 0.1, y - 0.12, 0.03, x, y, 0.33);
+        rg.addColorStop(0, g.light); rg.addColorStop(0.5, g.base); rg.addColorStop(1, g.dark);
+        ctx.fillStyle = rg; ctx.fill();
+        ctx.lineWidth = 0.05; ctx.strokeStyle = g.dark; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x - 0.1, y - 0.11, 0.06, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+      }
+      return;
+    }
+    const shape = FRUIT[c];
+    shadowOf(ctx, shape);
+    ctx.beginPath(); shape(ctx); ctx.closePath();
+    ctx.fillStyle = vgrad(ctx, -0.9, 0.9, [g.light, g.base, g.dark]);
+    ctx.fill();
+    ctx.lineWidth = 0.08; ctx.strokeStyle = g.dark; ctx.stroke();
+    if (c === 0) { // seeds and a leafy top
+      ctx.fillStyle = '#ffe36b';
+      for (const [x, y] of [[-0.45, -0.2], [0, -0.28], [0.45, -0.2], [-0.24, 0.12], [0.24, 0.12], [-0.55, 0.12], [0.55, 0.12], [0, 0.46], [-0.24, 0.42], [0.24, 0.42]]) {
+        ctx.beginPath(); ctx.ellipse(x, y, 0.045, 0.07, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let k = -2; k <= 2; k++) leaf(ctx, k * 0.16, -0.66 + Math.abs(k) * 0.03, k * 0.5 + Math.PI / 2, 0.22);
+    } else if (c === 1) { // blueberry crown
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 ? 0.08 : 0.2, a = -Math.PI / 2 + k * Math.PI / 5;
+        ctx.lineTo(Math.cos(a) * r, -0.42 + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = g.dark; ctx.fill();
+    } else if (c === 2) { // apple stem and leaf
+      ctx.lineWidth = 0.09; ctx.strokeStyle = '#6b3d16';
+      ctx.beginPath(); ctx.moveTo(0, -0.48); ctx.quadraticCurveTo(0.02, -0.75, 0.12, -0.9); ctx.stroke();
+      leaf(ctx, 0.36, -0.76, -0.5, 0.26);
+    } else if (c === 3) { // lemon pores
+      ctx.fillStyle = 'rgba(176,109,0,0.3)';
+      for (const [x, y] of [[-0.4, -0.1], [0.1, -0.25], [0.45, 0.1], [-0.1, 0.25], [0.3, -0.05]]) { ctx.beginPath(); ctx.arc(x, y, 0.04, 0, Math.PI * 2); ctx.fill(); }
+    } else if (c === 5) { // orange dimples and leaf
+      ctx.fillStyle = 'rgba(160,63,0,0.3)';
+      for (const [x, y] of [[-0.4, 0], [0.35, 0.3], [0.1, -0.3], [-0.15, 0.45], [0.5, -0.2]]) { ctx.beginPath(); ctx.arc(x, y, 0.045, 0, Math.PI * 2); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, -0.72, 0.07, 0, Math.PI * 2); ctx.fillStyle = '#3fa024'; ctx.fill();
+      leaf(ctx, 0.24, -0.82, -0.3, 0.24);
+    }
+    shine(ctx, -0.3, -0.36, 0.22, 0.1);
+  }
+
+  const SKINS = { classic: drawGem, candy: drawCandy, crystal: drawCrystal, fruit: drawFruit };
+  let skin = 'classic';
+  function setSkin(id) { skin = SKINS[id] ? id : 'classic'; }
+  // Sprite for one gem colour in a skin (the equipped one unless given).
+  function gem(c, size, sk) {
+    const s = SKINS[sk] ? sk : skin;
+    return sprite(s === 'classic' ? 'g' + c : 'g' + s + c, size, (ctx) => SKINS[s](ctx, c));
+  }
+
   // ---------- specials ----------
 
   // Comet: a bright core with twin tails along the line it clears.
@@ -612,23 +786,28 @@
 
   // Piece sprite for an engine piece {k, c}.
   function piece(p, size) {
-    if (p.k === 'g') return sprite('g' + p.c, size, (ctx) => drawGem(ctx, p.c));
+    if (p.k === 'g') return gem(p.c, size);
     return sprite(p.k, size, DRAW[p.k]);
   }
   function crate(hp, size) { return sprite('crate' + hp, size, (ctx) => drawCrate(ctx, hp)); }
   function moss(hp, size) { return sprite('moss' + hp, size, (ctx) => drawMoss(ctx, hp)); }
   function icon(name, size) {
-    if (name.startsWith('gem')) { const c = +name.slice(3); return sprite('g' + c, size, (ctx) => drawGem(ctx, c)); }
+    if (name.startsWith('gem')) return gem(+name.slice(3), size);
     if (name === 'crate') return crate(1, size);
     if (name === 'moss') return moss(1, size);
     return sprite(name, size, DRAW[name]);
   }
   const urls = new Map();
   function iconURL(name, size) {
-    const k = name + '@' + (size || 96);
+    const k = (name.startsWith('gem') ? skin + ':' : '') + name + '@' + (size || 96);
     if (!urls.has(k)) urls.set(k, icon(name, size || 96).toDataURL());
     return urls.get(k);
   }
+  function gemURL(c, sk, size) {
+    const s = SKINS[sk] ? sk : skin, k = s + ':gem' + c + '@' + (size || 96);
+    if (!urls.has(k)) urls.set(k, gem(c, size || 96, s).toDataURL());
+    return urls.get(k);
+  }
 
-  root.CCArt = { GEMS, piece, crate, moss, icon, iconURL, lock: (size) => sprite('lock', size, drawLock), stone: (size) => sprite('stone', size, drawStone) };
+  root.CCArt = { GEMS, piece, crate, moss, icon, iconURL, gemURL, setSkin, lock: (size) => sprite('lock', size, drawLock), stone: (size) => sprite('stone', size, drawStone) };
 })(window);

@@ -37,6 +37,9 @@
         <span class="wcol"><span>Level chest</span><span class="bar mini"><i id="chestFill"></i></span></span>
         <b id="chestProg">0/10</b>
       </button>
+      <button class="widget wide" id="shopBtn">
+        <img class="ic md" alt="" data-icon="relic"><span>Shop</span><span class="tagline2">Backgrounds · boards · pieces · effects</span>
+      </button>
     </div>
 
     <div class="playwrap">
@@ -58,6 +61,20 @@
       </button>
     </header>
     <div class="pscroll" id="profileBody"></div>
+  </section>
+
+  <section id="shop" class="screen" hidden>
+    <header class="phead">
+      <button class="roundbtn" id="shopBack" aria-label="Back to kingdom">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.4 4.6a1.5 1.5 0 0 1 0 2.1L10.1 12l5.3 5.3a1.5 1.5 0 1 1-2.1 2.1l-6.4-6.3a1.5 1.5 0 0 1 0-2.2l6.4-6.3a1.5 1.5 0 0 1 2.1 0z"/></svg>
+      </button>
+      <h2>Shop</h2>
+      <div class="pill"><img class="ic" alt="" data-icon="coin"><b id="shopCoins">0</b></div>
+    </header>
+    <nav class="stabs" id="shopTabs" role="tablist" aria-label="Shop sections">
+      <button role="tab" data-tab="bg">Backgrounds</button><button role="tab" data-tab="board">Boards</button><button role="tab" data-tab="skin">Pieces</button><button role="tab" data-tab="fx">Effects</button>
+    </nav>
+    <div class="pscroll"><div class="sgrid" id="shopGrid"></div><p class="snote">Win levels and open chests to earn coins.</p></div>
   </section>
 
   <section id="game" class="screen" hidden>
@@ -141,6 +158,7 @@
 <script src="js/levels.js"></script>
 <script src="js/level-table.js"></script>
 <script src="js/art.js"></script>
+<script src="js/looks.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/board.js"></script>
 <script src="js/legal.js"></script>

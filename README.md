@@ -44,6 +44,7 @@ Use `https://<user>.github.io/castle-cascade/privacy-policy.html` as the privacy
 
 Internal piece codes (`rh`/`rv`, `tnt`, `pr`, `lb`) and save keys (`rocket`, `hammer`, `arrow`, `cannon`) keep their original names so existing saves still load; only player-facing names and art changed.
 | Lives | 5 lives, one lost on a fail, refill every 30 min |
+| Shop | Spend coins on looks: 5 backgrounds (Sunset Sky is the default), 5 board styles, 4 piece skins, 5 match effects. Open it from the Shop button on the kingdom screen or Settings → Customize looks. Looks only: nothing changes difficulty |
 
 ## Files
 
@@ -51,7 +52,8 @@ Internal piece codes (`rh`/`rv`, `tnt`, `pr`, `lb`) and save keys (`rocket`, `ha
 - `js/levels.js` – seeded level generator (shapes, obstacles, goals, difficulty curve)
 - `js/level-table.js` – generated move counts per level
 - `js/board.js` – canvas renderer, animations, input
-- `js/art.js` – all pieces and icons drawn in code
+- `js/art.js` – all pieces and icons drawn in code, including the shop's piece skins
+- `js/looks.js` – shop catalog: backgrounds (CSS variables), board styles, piece skins and match effects, with prices
 - `js/audio.js` – synthesized sound effects
 - `js/app.js` – screens, economy, rewards, profile, achievements, saving
 - `js/legal.js` – privacy policy, terms of service and credits

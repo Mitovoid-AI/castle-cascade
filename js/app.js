@@ -1,7 +1,7 @@
 /* Castle Cascade — screens, progression and rewards. */
 (function () {
   'use strict';
-  const E = window.CCEngine, LV = window.CCLevels, Art = window.CCArt, Sfx = window.CCAudio;
+  const E = window.CCEngine, LV = window.CCLevels, Art = window.CCArt, Sfx = window.CCAudio, Looks = window.CCLooks;
   const $ = (s) => document.querySelector(s);
   const fmtN = (n) => Math.round(n).toLocaleString('en-US');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,6 +97,8 @@
       boosters: 0, chests: 0, coinsEarned: 0, areas: 0, dailies: 0,
     },
     ach: {}, achSeen: {}, attempt: { level: 0, n: 0 },
+    // Shop looks: own holds bought items as 'type:id'; on is what is equipped.
+    looks: { own: {}, on: Object.assign({}, Looks.DEFAULTS) },
   });
   function normalize(x) {
     const d = fresh();
@@ -109,6 +111,12 @@
     s.ach = Object.assign({}, (x && x.ach) || {});
     s.achSeen = Object.assign({}, (x && x.achSeen) || {});
     s.attempt = Object.assign({ level: 0, n: 0 }, (x && x.attempt) || {});
+    const lk = (x && x.looks) || {};
+    s.looks = { own: Object.assign({}, lk.own || {}), on: Object.assign({}, Looks.DEFAULTS) };
+    for (const t of Looks.TYPES) {
+      const id = lk.on && lk.on[t];
+      if (id && Looks.LOOKS[t].some((it) => it.id === id && (!it.price || s.looks.own[t + ':' + id]))) s.looks.on[t] = id;
+    }
     return s;
   }
   function loadLocal() {
@@ -142,6 +150,7 @@
         if (remote && (remote.level > S.level || (remote.level === S.level && remote.ts > S.ts)) && screen === 'home') {
           S = normalize(JSON.parse(JSON.stringify(remote)));
           try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+          applyLooks();
           renderHome();
           toast('Progress restored from your account');
         } else {
@@ -489,9 +498,11 @@
     $('#home').hidden = which !== 'home';
     $('#game').hidden = which !== 'game';
     $('#profile').hidden = which !== 'profile';
+    $('#shop').hidden = which !== 'shop';
     view.hidden = which !== 'game';
     if (which === 'game') layoutGame();
     else if (which === 'profile') renderProfile();
+    else if (which === 'shop') renderShop();
     else { renderHome(); checkAchievements(); }
   }
 
@@ -725,9 +736,10 @@
       restore: () => restorePurchases().then(() => openSettings(inGame)),
       manage: () => managePro().then(() => openSettings(inGame)),
       adprivacy: () => { const n = native(); if (n) n.privacyChoices(); },
+      looks: () => { closeModal(); show('shop'); },
       close: closeModal,
       reset: (b) => {
-        if (b.dataset.armed) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } S = fresh(); save(); closeModal(); renderHome(); toast('Progress reset'); return; }
+        if (b.dataset.armed) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } S = fresh(); save(); closeModal(); applyLooks(); renderHome(); toast('Progress reset'); return; }
         b.dataset.armed = '1';
         b.textContent = 'Tap again to erase everything';
       },
@@ -746,6 +758,7 @@
       '<div class="rows">' +
       '<button class="row" data-act="sound"><span>Sound</span><b class="sw ' + (S.sound ? 'on' : '') + '">' + (S.sound ? 'On' : 'Off') + '</b></button>' +
       '<button class="row" data-act="haptics"><span>Vibration</span><b class="sw ' + (S.haptics ? 'on' : '') + '">' + (S.haptics ? 'On' : 'Off') + '</b></button>' +
+      (inGame ? '' : '<button class="row" data-act="looks"><span>Customize looks</span><b aria-hidden="true">›</b></button>') +
       '</div>' +
       '<div class="rows legalrows">' +
       '<button class="row" data-act="privacy"><span>Privacy Policy</span><b aria-hidden="true">›</b></button>' +
@@ -802,6 +815,62 @@
         },
       }
     );
+  }
+
+  // ---------- shop: looks bought with coins ----------
+
+  let shopTab = 'bg';
+  const owns = (type, it) => !it.price || !!S.looks.own[type + ':' + it.id];
+  // Puts the equipped looks on screen: background, board style, piece skin and match effect.
+  function applyLooks() {
+    const on = S.looks.on;
+    Looks.applyBackground(on.bg);
+    Art.setSkin(on.skin);
+    view.setLooks(Looks.find('board', on.board), on.fx);
+  }
+  function shopPreview(type, it) {
+    if (type === 'bg') return '<div class="sprev bgp"><div class="bgp-in" data-bg="' + it.id + '"></div></div>';
+    if (type === 'board') {
+      const gems = [0, -1, 1, -1, 3, -1, 2, -1, 4];
+      return '<div class="sprev"><div class="tiles" style="background:' + it.frame + ';box-shadow:0 0 0 3px ' + it.rim + '">' +
+        gems.map((c, k) => '<i style="background:' + (k % 2 ? it.b : it.a) + '">' + (c >= 0 ? '<img alt="" src="' + Art.gemURL(c, S.looks.on.skin) + '">' : '') + '</i>').join('') +
+        '</div></div>';
+    }
+    if (type === 'skin') return '<div class="sprev"><div class="gems">' + [0, 1, 2, 3, 4, 5].map((c) => '<img alt="" src="' + Art.gemURL(c, it.id) + '">').join('') + '</div></div>';
+    return '<div class="sprev"><canvas data-fx="' + it.id + '" width="240" height="180" aria-hidden="true"></canvas></div>';
+  }
+  function renderShop() {
+    $('#shopCoins').textContent = fmtN(S.coins);
+    $('#shopTabs').querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === shopTab ? 'true' : 'false'));
+    const type = shopTab, on = S.looks.on[type];
+    $('#shopGrid').innerHTML = Looks.LOOKS[type].map((it) => {
+      const btn = it.id === on ? '<button class="btn green" disabled>In use</button>'
+        : owns(type, it) ? '<button class="btn purple" data-shop="equip" data-id="' + it.id + '">Use</button>'
+        : '<button class="btn gold' + (S.coins < it.price ? ' off' : '') + '" data-shop="buy" data-id="' + it.id + '">' + icon('coin') + fmtN(it.price) + '</button>';
+      return '<div class="scard' + (it.id === on ? ' on' : '') + '">' + shopPreview(type, it) + '<h3>' + esc(it.name) + '</h3>' + btn + '</div>';
+    }).join('');
+    $('#shopGrid').querySelectorAll('[data-bg]').forEach((d) => { d.style.background = Looks.find('bg', d.dataset.bg).vars['--sky']; });
+    $('#shopGrid').querySelectorAll('canvas[data-fx]').forEach((c) => window.CCBoard.fxPreview(c, c.dataset.fx));
+  }
+  function shopAction(b) {
+    const type = shopTab, it = Looks.find(type, b.dataset.id);
+    if (b.dataset.shop === 'buy') {
+      if (owns(type, it)) return;
+      if (S.coins < it.price) { Sfx.click(); toast('You need ' + fmtN(it.price - S.coins) + ' more coins'); return; }
+      // First tap asks, second tap buys, so a stray tap never spends coins.
+      if (!b.dataset.armed) { Sfx.click(); b.dataset.armed = '1'; b.textContent = 'Tap to buy'; return; }
+      S.coins -= it.price;
+      S.looks.own[type + ':' + it.id] = 1;
+      Sfx.chest();
+      Confetti.burst(50);
+      toast(it.name + ' is yours');
+    } else {
+      Sfx.click();
+    }
+    S.looks.on[type] = it.id;
+    save();
+    applyLooks();
+    renderShop();
   }
 
   // ---------- level start ----------
@@ -1254,6 +1323,16 @@
   $('#chestBtn').addEventListener('click', () => { Sfx.click(); openChestInfo(); });
   $('#avatarBtn').addEventListener('click', () => { Sfx.unlock(); Sfx.click(); show('profile'); });
   $('#profileBack').addEventListener('click', () => { Sfx.click(); show('home'); });
+  $('#shopBtn').addEventListener('click', () => { Sfx.unlock(); Sfx.click(); show('shop'); });
+  $('#shopBack').addEventListener('click', () => { Sfx.click(); show('home'); });
+  $('#shopTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (!b || b.dataset.tab === shopTab) return;
+    Sfx.click();
+    shopTab = b.dataset.tab;
+    renderShop();
+  });
+  $('#shopGrid').addEventListener('click', (e) => { const b = e.target.closest('[data-shop]'); if (b) shopAction(b); });
   $('#profileSettings').addEventListener('click', () => { Sfx.click(); openSettings(false); });
   $('#profileBody').addEventListener('click', (e) => {
     const claim = e.target.closest('[data-claim]');
@@ -1295,7 +1374,7 @@
       if (fn) fn();
       return true;
     }
-    if (screen === 'profile') { show('home'); return true; }
+    if (screen === 'profile' || screen === 'shop') { show('home'); return true; }
     if (screen === 'game') { if (!busy) openSettings(true); return true; }
     return false;
   }
@@ -1439,6 +1518,7 @@
   }
 
   Sfx.setEnabled(S.sound);
+  applyLooks();
   renderHome();
   show('home');
   runIntro();

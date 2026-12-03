@@ -10,6 +10,55 @@
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp01 = (t) => (t < 0 ? 0 : t > 1 ? 1 : t);
 
+  // Match effects sold in the shop: the burst a piece makes when it is matched.
+  // gem is the piece's colour set from Art.GEMS, or null for a booster piece.
+  const MATCH_FX = {
+    classic: (v, x, y, gem) => {
+      v.burst(x, y, gem ? gem.base : '#ffe27a', 9, { speed: 190, size: v.cs * 0.09, shape: 'chip' });
+      v.burst(x, y, '#ffffff', 3, { speed: 90, size: v.cs * 0.06, life: 300 });
+    },
+    sparkle: (v, x, y, gem) => {
+      v.burst(x, y, gem ? gem.light : '#fff5b0', 7, { speed: 170, size: v.cs * 0.14, shape: 'star', g: 140 });
+      v.burst(x, y, '#fff5b0', 4, { speed: 110, size: v.cs * 0.09, shape: 'star', g: 100, life: 420 });
+    },
+    bubbles: (v, x, y, gem) => {
+      v.burst(x, y, gem ? gem.light : '#d8f2ff', 6, { speed: 80, size: v.cs * 0.22, shape: 'bubble', g: -140, up: 30, life: 760 });
+      v.burst(x, y, '#ffffff', 3, { speed: 60, size: v.cs * 0.11, shape: 'bubble', g: -180, up: 20, life: 620 });
+    },
+    petals: (v, x, y, gem) => {
+      v.burst(x, y, '#ffb3d1', 6, { speed: 150, size: v.cs * 0.17, shape: 'petal', g: 150, life: 900 });
+      v.burst(x, y, gem ? gem.light : '#ffffff', 3, { speed: 120, size: v.cs * 0.14, shape: 'petal', g: 130, life: 820 });
+    },
+    embers: (v, x, y) => {
+      v.burst(x, y, '#ffb347', 8, { speed: 150, size: v.cs * 0.09, g: -240, up: 90, life: 700 });
+      v.burst(x, y, '#ff5a1f', 5, { speed: 120, size: v.cs * 0.07, g: -200, up: 70, life: 560 });
+      v.burst(x, y, '#fff1a8', 3, { speed: 80, size: v.cs * 0.05, g: -160, up: 50, life: 420 });
+    },
+  };
+
+  function drawParticle(ctx, p) {
+    ctx.fillStyle = p.color;
+    if (p.shape === 'chip') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
+      ctx.restore();
+    } else if (p.shape === 'star') {
+      BoardView.prototype.starPath(ctx, p.x, p.y, p.size, p.rot); ctx.fill();
+    } else if (p.shape === 'petal') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.beginPath(); ctx.ellipse(0, 0, p.size / 2, p.size / 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (p.shape === 'bubble') {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+      ctx.strokeStyle = p.color; ctx.lineWidth = Math.max(1, p.size * 0.1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x - p.size * 0.17, p.y - p.size * 0.17, p.size * 0.09, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
   // Gravity ticks get shorter as pieces fall, which reads as acceleration.
   const TICK_MS = [0];
   for (let k = 1; k <= 420; k++) TICK_MS.push(TICK_MS[k - 1] + Math.max(46, 92 - 12 * (k - 1)));
@@ -45,6 +94,9 @@
       this.cs = 40;
       this.drag = null;
       this.reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Board style and match effect from the shop (js/looks.js).
+      this.look = root.CCLooks.find('board', 'classic');
+      this.fxId = 'classic';
       this.bindInput();
       let last = performance.now();
       const loop = (now) => {
@@ -145,13 +197,13 @@
       x.scale(dpr, dpr);
       const rr = (px, py, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(px, py, w, h, r) : x.rect(px, py, w, h); };
       const each = (fn) => { for (let r = 0; r < g.rows; r++) for (let col = 0; col < g.cols; col++) if (!this.cells[r * g.cols + col].v) fn(r, col); };
-      const m = cs * 0.14;
-      x.fillStyle = 'rgba(255,214,120,0.75)';
+      const m = cs * 0.14, look = this.look;
+      x.fillStyle = look.rim;
       each((r, col) => { rr(this.bx + col * cs - m - 3, this.by + r * cs - m - 3, cs + 2 * m + 6, cs + 2 * m + 6, cs * 0.3); x.fill(); });
-      x.fillStyle = '#121741';
+      x.fillStyle = look.frame;
       each((r, col) => { rr(this.bx + col * cs - m, this.by + r * cs - m, cs + 2 * m, cs + 2 * m, cs * 0.26); x.fill(); });
       each((r, col) => {
-        x.fillStyle = (r + col) % 2 ? '#2b3277' : '#353d8c';
+        x.fillStyle = (r + col) % 2 ? look.a : look.b;
         rr(this.bx + col * cs + 1, this.by + r * cs + 1, cs - 2, cs - 2, cs * 0.14);
         x.fill();
       });
@@ -248,6 +300,12 @@
 
     showHint(m, hand) { this.hint = m ? { m, t0: this.time, hand: !!hand } : null; }
 
+    setLooks(board, fx) {
+      this.look = board;
+      this.fxId = MATCH_FX[fx] ? fx : 'classic';
+      if (this.game && this.W) this.renderBackground();
+    }
+
     // ---------- effects helpers ----------
 
     burst(x, y, color, n, opt) {
@@ -326,9 +384,7 @@
       s.dying = true;
       const x = this.cx(s.col), y = this.cy(s.r);
       if (how === 'pop') {
-        const col = s.k === 'g' ? Art.GEMS[s.c].base : '#ffe27a';
-        this.burst(x, y, col, 9, { speed: 190, size: this.cs * 0.09, shape: 'chip' });
-        this.burst(x, y, '#ffffff', 3, { speed: 90, size: this.cs * 0.06, life: 300 });
+        MATCH_FX[this.fxId](this, x, y, s.k === 'g' ? Art.GEMS[s.c] : null);
         this.tween(190, (k) => { s.sc = k < 0.3 ? 1 + k * 0.6 : (1.18 * (1 - (k - 0.3) / 0.7)); s.a = 1 - k * 0.5; }, null, () => this.sprites.delete(s.id));
       } else {
         this.tween(120, (k) => { s.sc = 1 + k * 0.4; s.a = 1 - k; }, null, () => this.sprites.delete(s.id));
@@ -595,16 +651,7 @@
       for (const p of this.particles) {
         const k = (t - p.t0) / p.life;
         ctx.globalAlpha = Math.max(0, 1 - k * k);
-        ctx.fillStyle = p.color;
-        if (p.shape === 'chip') {
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-          ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.66);
-          ctx.restore();
-        } else if (p.shape === 'star') {
-          this.starPath(ctx, p.x, p.y, p.size, p.rot); ctx.fill();
-        } else {
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); ctx.fill();
-        }
+        drawParticle(ctx, p);
       }
       ctx.globalAlpha = 1;
       // flying goal icons
@@ -790,6 +837,21 @@
       }
     }
   }
+
+  // Still picture of a match effect for the shop: three bursts caught mid-flight.
+  BoardView.fxPreview = function (cv, id) {
+    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    const v = { cs: H / 1.5, particles: [], time: 0, reduced: false, burst: BoardView.prototype.burst };
+    [[0.3, 0.42, 0], [0.7, 0.4, 1], [0.5, 0.66, 3]].forEach(([fx, fy, c]) => (MATCH_FX[id] || MATCH_FX.classic)(v, fx * W, fy * H, Art.GEMS[c]));
+    for (const p of v.particles) {
+      const t = p.life * 0.22 / 1000;
+      p.x += p.vx * t;
+      p.y += p.vy * t + 0.5 * p.g * t * t;
+      p.rot += p.vr * t;
+      drawParticle(ctx, p);
+    }
+  };
 
   root.CCBoard = BoardView;
 })(window);
